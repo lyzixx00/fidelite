@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Système QR Fidélité</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f5f2;
+    --bg2: #ffffff;
+    --bg3: #eeede8;
+    --text: #1a1a1a;
+    --text2: #6b6b66;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.22);
+    --blue-bg: #e6f1fb;
+    --blue-text: #185fa5;
+    --blue-border: #b5d4f4;
+    --green-bg: #eaf3de;
+    --green-text: #3b6d11;
+    --green-border: #c0dd97;
+    --red-bg: #fcebeb;
+    --red-text: #a32d2d;
+    --red-border: #f7c1c1;
+    --warn-bg: #faeeda;
+    --warn-text: #854f0b;
+    --radius: 10px;
+    --radius-lg: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18;
+      --bg2: #242422;
+      --bg3: #2e2e2c;
+      --text: #e8e6de;
+      --text2: #9c9a92;
+      --border: rgba(255,255,255,0.1);
+      --border2: rgba(255,255,255,0.2);
+      --blue-bg: #0c447c;
+      --blue-text: #b5d4f4;
+      --blue-border: #185fa5;
+      --green-bg: #27500a;
+      --green-text: #c0dd97;
+      --green-border: #3b6d11;
+      --red-bg: #791f1f;
+      --red-text: #f7c1c1;
+      --red-border: #a32d2d;
+      --warn-bg: #633806;
+      --warn-text: #fac775;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .app { max-width: 960px; margin: 0 auto; padding: 1.5rem; }
+
+  header { margin-bottom: 1.5rem; }
+  header h1 { font-size: 22px; font-weight: 500; }
+  header p { font-size: 13px; color: var(--text2); margin-top: 4px; }
+
+  .tabs { display: flex; border: 0.5px solid var(--border2); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 1.5rem; background: var(--bg2); }
+  .tab { flex: 1; padding: 12px 16px; font-size: 14px; font-weight: 500; cursor: pointer; text-align: center; border: none; background: transparent; color: var(--text2); transition: all .2s; }
+  .tab.active { background: var(--blue-bg); color: var(--blue-text); }
+  .tab:hover:not(.active) { background: var(--bg3); color: var(--text); }
+
+  .card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
+  .card-title { font-size: 15px; font-weight: 500; margin-bottom: 1rem; }
+
+  .form-row { display: flex; gap: 10px; margin-bottom: 1rem; align-items: flex-end; flex-wrap: wrap; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 140px; }
+  .form-group label { font-size: 12px; color: var(--text2); font-weight: 500; }
+  input[type="text"], input[type="number"] {
+    padding: 9px 12px; font-size: 14px; border: 0.5px solid var(--border2);
+    border-radius: var(--radius); background: var(--bg2); color: var(--text);
+    outline: none; transition: border-color .2s; width: 100%;
+  }
+  input:focus { border-color: var(--blue-border); }
+
+  .btn { padding: 9px 18px; font-size: 14px; font-weight: 500; border: 0.5px solid var(--border2); border-radius: var(--radius); cursor: pointer; background: var(--bg2); color: var(--text); transition: all .15s; white-space: nowrap; }
+  .btn:hover { background: var(--bg3); }
+  .btn:active { transform: scale(.98); }
+  .btn-primary { background: var(--blue-bg); color: var(--blue-text); border-color: var(--blue-border); }
+  .btn-primary:hover { opacity: .85; background: var(--blue-bg); }
+  .btn-success { background: var(--green-bg); color: var(--green-text); border-color: var(--green-border); }
+  .btn-danger { background: var(--red-bg); color: var(--red-text); border-color: var(--red-border); font-size: 12px; padding: 6px 12px; }
+  .btn-sm { font-size: 12px; padding: 6px 12px; }
+
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.25rem; }
+  .stat-box { background: var(--bg3); border-radius: var(--radius); padding: 14px; text-align: center; }
+  .stat-value { font-size: 26px; font-weight: 500; }
+  .stat-label { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  .clients-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .client-card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1rem; }
+  .client-name { font-size: 15px; font-weight: 500; margin-bottom: 4px; }
+  .client-points { font-size: 30px; font-weight: 500; color: var(--blue-text); }
+  .client-pts-label { font-size: 11px; color: var(--text2); margin-bottom: 14px; }
+
+  .badge { display: inline-block; font-size: 11px; padding: 3px 10px; border-radius: 99px; font-weight: 500; margin-top: 3px; margin-bottom: 10px; }
+  .badge-gold { background: var(--warn-bg); color: var(--warn-text); }
+  .badge-silver { background: var(--bg3); color: var(--text2); }
+  .badge-bronze { background: #fac77520; color: #854f0b; }
+
+  .divider { border: none; border-top: 0.5px solid var(--border); margin: 12px 0; }
+
+  .qr-container { display: none; flex-direction: column; align-items: center; gap: 10px; padding: 1.25rem; background: var(--bg3); border-radius: var(--radius); margin-top: 10px; }
+  .qr-container.show { display: flex; }
+  .qr-container canvas { border-radius: 6px; }
+  .qr-url { font-size: 10px; color: var(--text2); word-break: break-all; text-align: center; max-width: 200px; }
+
+  .alert { padding: 10px 14px; border-radius: var(--radius); font-size: 13px; margin-bottom: 1rem; }
+  .alert-success { background: var(--green-bg); color: var(--green-text); border: 0.5px solid var(--green-border); }
+  .alert-error { background: var(--red-bg); color: var(--red-text); border: 0.5px solid var(--red-border); }
+
+  .empty { text-align: center; padding: 2.5rem; color: var(--text2); font-size: 14px; }
+
+  /* ── CLIENT VIEW ── */
+  .client-view { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 2rem 1.5rem; }
+  .cv-inner { max-width: 400px; width: 100%; text-align: center; }
+  .points-ring { width: 150px; height: 150px; border-radius: 50%; background: var(--blue-bg); border: 2px solid var(--blue-border); display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 1.5rem auto; }
+  .points-big { font-size: 46px; font-weight: 500; color: var(--blue-text); line-height: 1; }
+  .points-sub { font-size: 11px; color: var(--blue-text); opacity: .7; margin-top: 2px; letter-spacing: .08em; }
+  .history-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 0.5px solid var(--border); font-size: 13px; }
+  .history-pts { font-weight: 500; color: var(--green-text); }
+
+  /* ── MODAL ── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 200; }
+  .modal-box { background: var(--bg2); border-radius: var(--radius-lg); padding: 1.5rem; max-width: 340px; width: 90%; border: 0.5px solid var(--border); }
+  .modal-title { font-size: 16px; font-weight: 500; margin-bottom: 8px; }
+  .modal-msg { font-size: 13px; color: var(--text2); }
+  .modal-actions { display: flex; gap: 8px; margin-top: 1.25rem; }
+  .modal-actions .btn { flex: 1; text-align: center; }
+
+  @media (max-width: 520px) {
+    .stats-row { grid-template-columns: 1fr 1fr; }
+    .form-row { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<script>
+const STORAGE_KEY = 'fidelite_clients_v3';
+let clients = {};
+let view = 'admin';
+let urlClientId = null;
+let alertMsg = '';
+let alertType = '';
+let alertTimer = null;
+let pendingModal = null;
+
+// ── URL DETECTION ──────────────────────────────────────────────────────────
+function getBaseUrl() {
+  return window.location.href.split('?')[0];
+}
+
+function checkRoute() {
+  const p = new URLSearchParams(window.location.search);
+  const cid = p.get('client');
+  if (cid) { urlClientId = cid; view = 'client'; }
+}
+
+// ── STORAGE ────────────────────────────────────────────────────────────────
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    clients = raw ? JSON.parse(raw) : {};
+  } catch(e) { clients = {}; }
+}
+
+function saveLocal() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(clients)); } catch(e) {}
+}
+
+// ── HELPERS ────────────────────────────────────────────────────────────────
+function uid() { return Math.random().toString(36).substr(2,9).toUpperCase(); }
+
+function badge(pts) {
+  if (pts >= 200) return '<span class="badge badge-gold">🥇 Or</span>';
+  if (pts >= 100) return '<span class="badge badge-silver">🥈 Argent</span>';
+  return '<span class="badge badge-bronze">🥉 Bronze</span>';
+}
+
+function fmtDate(ts) {
+  return new Date(ts).toLocaleDateString('fr-FR', { day:'2-digit', month:'short', year:'numeric' });
+}
+
+function clientUrl(id) { return getBaseUrl() + '?client=' + id; }
+
+function flash(msg, type='success') {
+  alertMsg = msg; alertType = type;
+  if (alertTimer) clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => { alertMsg = ''; renderAlertZone(); }, 3000);
+  renderAlertZone();
+}
+
+function renderAlertZone() {
+  const z = document.getElementById('alert-zone');
+  if (z) z.innerHTML = alertMsg ? `<div class="alert alert-${alertType}">${alertMsg}</div>` : '';
+}
+
+// ── ACTIONS ────────────────────────────────────────────────────────────────
+function addClient() {
+  const inp = document.getElementById('inp-name');
+  const name = inp.value.trim();
+  if (!name) return flash('Entrez un nom', 'error');
+  const id = uid();
+  clients[id] = { id, name, points: 0, history: [], createdAt: Date.now() };
+  saveLocal();
+  inp.value = '';
+  flash(`Client "${name}" ajouté !`);
+  renderAll();
+}
+
+function addPoints(cid) {
+  const ptsEl = document.getElementById('ap-' + cid);
+  const noteEl = document.getElementById('an-' + cid);
+  const pts = parseInt(ptsEl.value) || 0;
+  if (pts <= 0) return flash('Entrez un nombre de points valide', 'error');
+  const note = noteEl ? noteEl.value.trim() || 'Achat' : 'Achat';
+  clients[cid].points += pts;
+  clients[cid].history.unshift({ pts, note, date: Date.now() });
+  saveLocal();
+  ptsEl.value = ''; if (noteEl) noteEl.value = '';
+  flash(`+${pts} pts → ${clients[cid].name}`);
+  renderClients();
+}
+
+function confirmDelete(cid) {
+  pendingModal = {
+    title: `Supprimer ${clients[cid].name} ?`,
+    msg: 'Cette action est irréversible.',
+    ok: () => {
+      delete clients[cid];
+      saveLocal();
+      pendingModal = null;
+      flash('Client supprimé');
+      renderAll();
+    },
+    cancel: () => { pendingModal = null; renderModal(); }
+  };
+  renderModal();
+}
+
+function confirmReset(cid) {
+  pendingModal = {
+    title: `Remettre à zéro les points de ${clients[cid].name} ?`,
+    msg: 'L\'historique sera conservé.',
+    ok: () => {
+      clients[cid].points = 0;
+      clients[cid].history.unshift({ pts: 0, note: 'Remise à zéro', date: Date.now() });
+      saveLocal();
+      pendingModal = null;
+      flash('Points remis à zéro');
+      renderClients();
+    },
+    cancel: () => { pendingModal = null; renderModal(); }
+  };
+  renderModal();
+}
+
+function toggleQR(cid) {
+  const el = document.getElementById('qr-' + cid);
+  if (!el) return;
+  if (el.classList.contains('show')) {
+    el.classList.remove('show');
+    el.innerHTML = '';
+    return;
+  }
+  el.classList.add('show');
+  el.innerHTML = '';
+  const url = clientUrl(cid);
+  const wrap = document.createElement('div');
+  el.appendChild(wrap);
+  try {
+    new QRCode(wrap, { text: url, width: 160, height: 160, colorDark: '#1a1a1a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
+  } catch(e) {
+    wrap.textContent = url;
+  }
+  const u = document.createElement('div');
+  u.className = 'qr-url';
+  u.textContent = url;
+  el.appendChild(u);
+  const btn = document.createElement('button');
+  btn.className = 'btn btn-sm';
+  btn.textContent = '📋 Copier le lien';
+  btn.onclick = () => {
+    navigator.clipboard?.writeText(url)
+      .then(() => flash('Lien copié !'))
+      .catch(() => flash('Lien : ' + url));
+  };
+  el.appendChild(btn);
+}
+
+// ── RENDER ─────────────────────────────────────────────────────────────────
+function renderAll() {
+  if (view === 'client') { renderClientView(); return; }
+  renderAdmin();
+}
+
+function renderAdmin() {
+  const root = document.getElementById('root');
+  const list = Object.values(clients).sort((a,b) => b.points - a.points);
+  const totalPts = list.reduce((s,c) => s + c.points, 0);
+
+  root.innerHTML = `
+    <div class="app">
+      <header>
+        <h1>Panel Fidélité</h1>
+        <p>Gérez vos clients et leurs points de fidélité</p>
+      </header>
+
+      <div id="alert-zone"></div>
+
+      <div class="stats-row">
+        <div class="stat-box"><div class="stat-value">${list.length}</div><div class="stat-label">Clients</div></div>
+        <div class="stat-box"><div class="stat-value">${totalPts}</div><div class="stat-label">Points distribués</div></div>
+        <div class="stat-box"><div class="stat-value">${list.filter(c=>c.points>=100).length}</div><div class="stat-label">Niveau Argent+</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Ajouter un client</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Nom complet</label>
+            <input type="text" id="inp-name" placeholder="ex: Marie Dupont" onkeydown="if(event.key==='Enter')addClient()">
+          </div>
+          <button class="btn btn-primary" onclick="addClient()">+ Ajouter</button>
+        </div>
+      </div>
+
+      <div style="font-size:15px;font-weight:500;margin-bottom:12px">Clients (${list.length})</div>
+      <div id="clients-zone"></div>
+    </div>
+    <div id="modal-zone"></div>
+  `;
+
+  renderClients();
+  if (alertMsg) renderAlertZone();
+}
+
+function renderClients() {
+  const zone = document.getElementById('clients-zone');
+  if (!zone) return;
+  const list = Object.values(clients).sort((a,b) => b.points - a.points);
+
+  if (!list.length) {
+    zone.innerHTML = '<div class="empty">Aucun client pour l\'instant.<br>Ajoutez votre premier client ci-dessus.</div>';
+    return;
+  }
+
+  zone.innerHTML = `<div class="clients-grid">${list.map(c => `
+    <div class="client-card">
+      <div style="display:flex;justify-content:space-between;align-items:start">
+        <div>
+          <div class="client-name">${c.name}</div>
+          ${badge(c.points)}
+        </div>
+        <button class="btn btn-danger" onclick="confirmDelete('${c.id}')">✕</button>
+      </div>
+      <div class="client-points">${c.points}</div>
+      <div class="client-pts-label">points accumulés</div>
+
+      <hr class="divider">
+
+      <div class="form-group" style="margin-bottom:8px">
+        <label>Points à ajouter</label>
+        <input type="number" id="ap-${c.id}" placeholder="ex: 10" min="1" onkeydown="if(event.key==='Enter')addPoints('${c.id}')">
+      </div>
+      <div class="form-group" style="margin-bottom:10px">
+        <label>Motif (optionnel)</label>
+        <input type="text" id="an-${c.id}" placeholder="ex: Café, Repas..." onkeydown="if(event.key==='Enter')addPoints('${c.id}')">
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <button class="btn btn-success" style="flex:1;font-size:13px" onclick="addPoints('${c.id}')">+ Ajouter points</button>
+        <button class="btn btn-sm" onclick="confirmReset('${c.id}')">Réinitialiser</button>
+      </div>
+      <button class="btn" style="width:100%;font-size:13px" onclick="toggleQR('${c.id}')">QR Code client</button>
+      <div id="qr-${c.id}" class="qr-container"></div>
+    </div>
+  `).join('')}</div>`;
+}
+
+function renderModal() {
+  const z = document.getElementById('modal-zone');
+  if (!z) return;
+  if (!pendingModal) { z.innerHTML = ''; return; }
+  z.innerHTML = `
+    <div class="modal-overlay">
+      <div class="modal-box">
+        <div class="modal-title">${pendingModal.title}</div>
+        <div class="modal-msg">${pendingModal.msg}</div>
+        <div class="modal-actions">
+          <button class="btn" onclick="pendingModal.cancel()">Annuler</button>
+          <button class="btn btn-danger" onclick="pendingModal.ok()">Confirmer</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderClientView() {
+  const root = document.getElementById('root');
+  loadLocal();
+  const c = clients[urlClientId];
+
+  if (!c) {
+    root.innerHTML = `
+      <div class="client-view">
+        <div class="cv-inner">
+          <div style="font-size:48px;margin-bottom:1rem">❓</div>
+          <h2 style="font-size:20px;font-weight:500;margin-bottom:8px">Client introuvable</h2>
+          <p style="color:var(--text2);font-size:14px">Ce QR code n'est pas valide ou le client a été supprimé.</p>
+        </div>
+      </div>`;
+    return;
+  }
+
+  root.innerHTML = `
+    <div class="client-view">
+      <div class="cv-inner">
+        <div style="font-size:12px;color:var(--text2);letter-spacing:.08em;text-transform:uppercase;font-weight:500">Carte de fidélité</div>
+        <h1 style="font-size:28px;font-weight:500;margin-top:12px">${c.name}</h1>
+        ${badge(c.points)}
+
+        <div class="points-ring">
+          <div class="points-big">${c.points}</div>
+          <div class="points-sub">POINTS</div>
+        </div>
+
+        <div class="card" style="text-align:left">
+          <div class="card-title">Barème des récompenses</div>
+          <div style="font-size:13px;color:var(--text2);line-height:2.1">
+            <div>🥉 Bronze — 0 à 99 pts</div>
+            <div>🥈 Argent — 100 à 199 pts — <strong style="color:var(--text)">-10% sur vos achats</strong></div>
+            <div>🥇 Or — 200+ pts — <strong style="color:var(--text)">-20% + cadeau offert</strong></div>
+          </div>
+        </div>
+
+        ${c.history.length > 0 ? `
+        <div class="card" style="text-align:left">
+          <div class="card-title">Historique récent</div>
+          ${c.history.slice(0,8).map(h => `
+            <div class="history-item">
+              <span style="color:var(--text2)">${h.note} · ${fmtDate(h.date)}</span>
+              <span class="history-pts">${h.pts > 0 ? '+' + h.pts : h.pts} pts</span>
+            </div>
+          `).join('')}
+        </div>` : ''}
+
+        <p style="font-size:11px;color:var(--text2);margin-top:1rem">Présentez cette page à la caisse pour valider vos points</p>
+      </div>
+    </div>`;
+}
+
+// ── INIT ───────────────────────────────────────────────────────────────────
+checkRoute();
+loadLocal();
+renderAll();
+</script>
+</body>
+</html>
